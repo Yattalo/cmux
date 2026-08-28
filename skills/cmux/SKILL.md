@@ -32,6 +32,47 @@ cmux workspace-action --action set-description --description "Ship checklist"
 cmux trigger-flash --surface surface:7
 ```
 
+## Launch agent sessions
+
+When the user asks to start Codex, Claude, or OpenCode in cmux, prefer the
+native agent surface. Do **not** create a plain terminal and simulate typing
+unless the request needs CLI-only flags that native surfaces do not expose.
+
+```bash
+# Preview first (default, no mutation)
+skills/cmux/scripts/cmux_agent_session.py \
+  --workspace <workspace-uuid> \
+  --provider opencode \
+  --cwd /path/to/project
+
+# Create and verify the native agent surface
+skills/cmux/scripts/cmux_agent_session.py \
+  --workspace <workspace-uuid> \
+  --provider opencode \
+  --cwd /path/to/project \
+  --apply
+```
+
+The launcher resolves the exact workspace, selects its active pane, creates
+`--type agent-session`, and verifies the returned surface. It emits JSON with
+distinct transport, workspace, path, provider, and creation failures.
+
+Important boundaries:
+
+- An explicit workspace UUID/ref always wins over the visually focused workspace.
+- If the caller is outside cmux (`CMUX_WORKSPACE_ID` unset), never infer the target
+  from focus when the user supplied a workspace ID.
+- A provider error after the surface exists is not a cmux launch failure. Report
+  the created surface separately from model credits, rate limits, or API errors.
+- Native agent surfaces do not currently expose every provider/model routing flag.
+  If exact CLI flags are mandatory, use `cmux workspace create --cwd ... --command
+  "opencode ..."` atomically for a new workspace. For an existing workspace,
+  create a terminal surface, target its returned `surface_ref`, send exactly one
+  command, and verify its screen. Never send to a merely focused surface.
+- OpenCode hook installation affects session tracking/resume, not basic surface
+  creation. Diagnose missing hooks with `cmux-diagnostics`; install them only with
+  explicit authorization.
+
 ## Handle model
 
 Output defaults to short refs (`window:N`, `workspace:N`, `pane:N`, `surface:N`). UUIDs are accepted as input; request UUID output only when needed with `--id-format uuids|both`.
